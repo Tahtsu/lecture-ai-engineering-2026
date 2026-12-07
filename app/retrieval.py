@@ -17,7 +17,7 @@ import sqlite_vec
 from app.config import (
     EMBEDDING_DIMENSIONS, EMBEDDING_MAX_TOKENS, EMBEDDING_MODEL,
     RAG_DB, RAG_DOCUMENT_IDS, RAG_SOURCE, RAG_TOP_K, RAG_TREE, get_api_key,
-    RAG_GRAPH, GRAPH_START_K, GRAPH_HOPS, GRAPH_MAX_RESULTS,
+    RAG_GRAPH, GRAPH_START_K, GRAPH_HOPS, GRAPH_MAX_RESULTS, RAG_NEIGHBOR_PAGES,
 )
 
 
@@ -136,6 +136,39 @@ def search(query: str) -> list[dict]:
             FROM chunks ORDER BY distance, page_id LIMIT ?
         """, (sqlite_vec.serialize_float32(vector), RAG_TOP_K))
         return [dict(row) for row in rows]
+
+
+def add_neighbor_pages(hits: list[dict], pages: list[dict] | None = None,
+                       window: int = RAG_NEIGHBOR_PAGES) -> list[dict]:
+    """検索結果に、同じ資料の前後windowページの本文を加える。同じページは1回だけ返す。
+
+    各結果の "via" は、検索で見つかったページなら "hit"、
+    前後ページとして加えたものなら "neighbor of <元のpage_id>"。
+    """
+    pages = load_pages() if pages is None else pages
+    position = {page["page_id"]: i for i, page in enumerate(pages)}
+    results = []
+    seen = set()
+    # 1回目：検索で見つかったページを、順位のまま先に入れる
+    for hit in hits:
+        if hit["page_id"] not in seen:
+            results.append({**hit, "via": "hit"})
+            seen.add(hit["page_id"])
+     # 2回目：各ページの前後windowページを入れる
+    for hit in hits:
+        i = position.get(hit["page_id"])
+        if i is None:  # 対象資料のページ一覧にないページは、前後を探さない
+            continue
+        for offset in range(-window, window + 1):
+            j = i + offset
+            if offset == 0 or not 0 <= j < len(pages):  # 自分自身・範囲外は飛ばす
+                continue
+            neighbor = pages[j]
+            if neighbor["document_id"] != pages[i]["document_id"] or neighbor["page_id"] in seen:
+                continue  # 別の資料・すでに入れたページは飛ばす
+            results.append({**neighbor, "via": f"neighbor of {hit['page_id']}"})
+            seen.add(neighbor["page_id"])
+    return results
 
 
 def search_graph(query: str) -> dict:
