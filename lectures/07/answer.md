@@ -4,33 +4,97 @@
 
 <!-- アカウント ID・メールアドレス・トークン・パスワード・画面の URL は書かないでください。`aws sts get-caller-identity` の `Arn` にはメールアドレスが含まれるので貼りません。plan は、problem.md の STEP 3 の手順 5 のコマンド（`terraform show -no-color day7.tfplan | sed ...`）の結果から貼ります。終わらなかった STEP は、空欄のままでかまいません。 -->
 
-- STEP 3 の plan の最後の行：
+- STEP 3 の plan の最後の行：Plan: 36 to add, 0 to change, 0 to destroy.
 - STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック（`# aws_lambda_function.chat will be created` の行から、対応する `}` まで）：
 
 ```text
+  # aws_lambda_function.chat will be created
+  + resource "aws_lambda_function" "chat" {
+      + architectures                  = (known after apply)
+      + arn                            = (known after apply)
+      + code_sha256                    = (known after apply)
+      + filename                       = "./.build/chat_lambda.zip"
+      + function_name                  = "simplechat-chat"
+      + handler                        = "index.lambda_handler"
+      + id                             = (known after apply)
+      + invoke_arn                     = (known after apply)
+      + last_modified                  = (known after apply)
+      + memory_size                    = 128
+      + package_type                   = "Zip"
+      + publish                        = false
+      + qualified_arn                  = (known after apply)
+      + qualified_invoke_arn           = (known after apply)
+      + region                         = "us-east-1"
+      + reserved_concurrent_executions = -1
+      + response_streaming_invoke_arn  = (known after apply)
+      + role                           = (known after apply)
+      + runtime                        = "python3.14"
+      + signing_job_arn                = (known after apply)
+      + signing_profile_version_arn    = (known after apply)
+      + skip_destroy                   = false
+      + source_code_hash               = "97za2F2JQ5p2DkQFhVZZKgsRebHPG5rElraaqnXIPoM="
+      + source_code_size               = (known after apply)
+      + tags_all                       = {
+          + "Environment" = "Dev"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "simplechat"
+        }
+      + timeout                        = 30
+      + version                        = (known after apply)
 
+      + environment {
+          + variables = {
+              + "MODEL_ID"                = "us.amazon.nova-lite-v1:0"
+              + "SHARED_BEDROCK_ROLE_ARN" = "arn:aws:iam::<ACCOUNT_ID>:role/simplechat-shared-bedrock"
+            }
+        }
+
+      + ephemeral_storage (known after apply)
+
+      + logging_config (known after apply)
+
+      + tracing_config (known after apply)
+    }
 ```
 
-- STEP 4 の apply の最後の行：
-- STEP 4 の `cloudfront_distribution_id`：
-- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：
+- STEP 4 の apply の最後の行：Apply complete! Resources: 36 added, 0 changed, 0 destroyed.
+- STEP 4 の `cloudfront_distribution_id`：EUV70INUWEO2Q
+- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：HTTP/2 401
 - STEP 5 の Lambda のログ（STEP 5 の手順 7 のコマンドで表示された行）：
 
 ```text
-
+2026-12-14T06:58:47.564000+00:00 2026/12/14/[$LATEST]966c01bee809402b9ffacdea4cf2b169 Using model: us.amazon.nova-lite-v1:0
+2026-12-14T06:58:48.705000+00:00 2026/12/14/[$LATEST]966c01bee809402b9ffacdea4cf2b169 Bedrock response: {"output": {"message": {"content": [{"text": "光合成は植物が太陽光を利用してエネルギーを作り出す過程です。葉緑体に存在する葉緑素が光を吸収し、水と二酸化炭素を利用します。この過程で光エネルギーが化学エネルギーに変換され、糖が生成されます。生成された酸素は副産物として放出されます。最終的に、植物はこの糖をエネルギー源として利用し、成長や生存に役立てます。"}], "role": "assistant"}}, "stopReason": "end_turn", "usage": {"inputTokens": 14, "outputTokens": 103, "totalTokens": 117, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+2026-12-14T06:58:48.724000+00:00 2026/12/14/[$LATEST]966c01bee809402b9ffacdea4cf2b169 REPORT RequestId: 719adb72-ab3f-4c88-bf7e-82b917641449    Duration: 2847.01 ms     Billed Duration: 3170 ms        Memory Size: 128 MB     Max Memory Used: 90 MB  Init Duration: 322.56 ms
 ```
 
-- 気づき・疑問：
+- 気づき・疑問：plan で作成予定だった 36 件が、apply でもすべて作成された。
+  既存リソースの変更や削除はどちらも 0 件だった。
 
 ## 宿題
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
-- やったこと：
+- どこまで進んだか：基礎
+- やったこと：Terraform でチャットアプリを AWS にデプロイし、回答の生成と未認証時のアクセス制限を確認した。
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
-- AI ツールを使った箇所と、自分で確かめた範囲：
-- 気づき・疑問：
+  - 動作：2026年12月14日 06:58:47（UTC）に `us.amazon.nova-lite-v1:0` が呼び出され、光合成について5文の回答が返った。
+    入力は14トークン、出力は103トークンで、終了理由は `end_turn` だった。
+    Lambda の実行時間は 2,847.01 ms、最大メモリ使用量は 90 MB だった。
+  - 公開範囲：URL を知っていればログイン画面を開けるが、ログインできるのは事前に登録されたユーザーだけで、一般の利用者は新規登録できない。
+    認証トークンなしでチャット API に POST すると `HTTP/2 401` が返った。
+  - 構成：S3 に保存した画面を CloudFront が配信し、Cognito がユーザーを認証する。
+    API Gateway がトークンを検証し、Lambda が Bedrock を呼び出して回答を生成する。
+    実行ログは CloudWatch Logs で確認した。
+  - 月額試算：講義資料95ページの例に合わせ、100人が1日10回、月20日利用すると仮定した（月20,000回）。
+    毎回の入出力量が今回と同じと仮定し、[AWS の単価表](https://aws.amazon.com/blogs/machine-learning/prompting-for-the-best-price-performance/)にある Nova Lite の100万トークンあたり入力0.06米ドル、出力0.24米ドルを用いた。
+    入力分は 20,000 × 14 × 0.06 ÷ 1,000,000 = 0.0168 米ドル、出力分は 20,000 × 103 × 0.24 ÷ 1,000,000 = 0.4944 米ドルとなる。
+    無料枠適用前の推論費用は月額 0.5112 米ドル（約0.51米ドル）で、Lambda、API Gateway、CloudFront、S3、CloudWatch Logs などの料金は別途かかる。
+- AI ツールを使った箇所と、自分で確かめた範囲：ChatGPT を使って手順を整理し、月額試算と解答の下書きに利用した。
+  自分で Codespaces 上で Terraform を実行し、plan と apply の件数を確認した。
+  また、curl と AWS CLI を実行し、未認証時の応答と Lambda のログを取得した。
+- 気づき・疑問：今回の例では出力トークンの費用が推論費用の約97%を占めた。
+  出力の上限を下げると、回答の内容や完結性にどの程度影響するのか気になった。
 
 ### 実装 の記録
 
